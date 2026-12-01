@@ -323,6 +323,12 @@ majuscules sans ponctuation.
   versions de la recherche. Les roues CUDA embarquent le runtime ; seul le pilote vient de l'hôte. Les
   copies sont explicites (`src/asr`, `src/audio`, `src/runtime`, `backend/app`) : ni notebook, ni
   données, ni modèles dans l'image.
+  - **Cache de construction.** L'image de base est figée par son empreinte (`@sha256:…`) : Docker Hub
+    republie le même tag à chaque correctif de Debian, ce qui invaliderait toutes les couches.
+    PyTorch s'installe dans une couche à part, avant `requirements-base.txt`. PyTorch n'est donc
+    réinstallé que si l'empreinte, `requirements-<variante>.txt` ou le début du Dockerfile changent.
+    L'empreinte se met à jour à la main, de temps en temps, pour les correctifs de sécurité (commande
+    en tête du Dockerfile) ; `docker/start.sh` la lit pour son test du GPU.
 - **`frontend/Dockerfile`** : build Node, puis `nginx-unprivileged`, qui sert l'application compilée
   et relaie `/api/` vers le backend.
 - **`docker-compose.yml`** (CPU) :

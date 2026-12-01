@@ -18,7 +18,9 @@ cd "$ROOT"
 
 # Image de base du backend : déjà nécessaire à la construction, elle sert aussi au test du GPU
 # (le NVIDIA Container Toolkit y monte nvidia-smi et le pilote de l'hôte).
-PROBE_IMAGE="python:3.14.10-slim-trixie"
+# Lue dans le Dockerfile, où elle est figée par son empreinte (sha256).
+PROBE_IMAGE=$(sed -n 's/^ARG PYTHON_IMAGE=//p' backend/Dockerfile)
+[ -n "$PROBE_IMAGE" ] || { printf '[erreur] ARG PYTHON_IMAGE introuvable dans backend/Dockerfile\n' >&2; exit 1; }
 CPU_FILES=(-f docker-compose.yml)
 GPU_FILES=(-f docker-compose.yml -f docker-compose.gpu.yml)
 

@@ -8,17 +8,27 @@
 #
 # TORCH_VARIANT (cpu ou gpu) choisit requirements-cpu.txt (PyTorch sans CUDA) ou requirements-gpu.txt
 # (PyTorch CUDA 13.0, runtime CUDA embarqué dans les roues : seul le pilote vient de l'hôte).
-
-ARG PYTHON_IMAGE=python:3.14.10-slim-trixie
+#
+# Image de base figée par son empreinte : Docker Hub republie régulièrement le même tag (correctifs de
+# Debian), ce qui invaliderait toutes les couches et réinstallerait PyTorch. Pour la mettre à jour,
+# volontairement (docker/start.sh lit cette ligne pour son test du GPU) :
+#   docker buildx imagetools inspect python:3.14.10-slim-trixie --format '{{.Manifest.Digest}}'
+ARG PYTHON_IMAGE=python:3.14.10-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
 
 FROM ${PYTHON_IMAGE} AS dependencies
 ARG TORCH_VARIANT=cpu
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_ROOT_USER_ACTION=ignore
-COPY backend/requirements-base.txt backend/requirements-${TORCH_VARIANT}.txt /tmp/requirements/
+# Deux couches : PyTorch (plusieurs Go) d'abord, seul, puis les dépendances communes. Modifier
+# requirements-base.txt ne refait que la seconde. La première installe requirements-<variante>.txt
+# sans sa ligne « -r requirements-base.txt » ; la seconde l'installe en entier, torch déjà satisfait.
+COPY backend/requirements-${TORCH_VARIANT}.txt /tmp/requirements/
 RUN python -m venv /opt/venv \
- && /opt/venv/bin/pip install -r /tmp/requirements/requirements-${TORCH_VARIANT}.txt
+ && sed '/^-r /d' /tmp/requirements/requirements-${TORCH_VARIANT}.txt > /tmp/requirements/torch.txt \
+ && /opt/venv/bin/pip install -r /tmp/requirements/torch.txt
+COPY backend/requirements-base.txt /tmp/requirements/
+RUN /opt/venv/bin/pip install -r /tmp/requirements/requirements-${TORCH_VARIANT}.txt
 
 
 FROM ${PYTHON_IMAGE}
