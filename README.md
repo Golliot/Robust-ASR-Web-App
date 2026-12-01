@@ -147,6 +147,31 @@ Deux conteneurs tournent alors :
 
 Les deux conteneurs tournent sans privilèges, avec un système de fichiers en lecture seule.
 
+### Accès depuis une autre machine, par SSH
+
+L'interface n'écoute que sur `127.0.0.1:8080` de la machine qui l'exécute. Depuis un autre poste
+connecté en SSH, `http://localhost:8080` désigne ce poste, et non le serveur. Il faut donc relayer le
+port par la connexion SSH. Ce relais garde l'application fermée au réseau, et le navigateur la voit
+toujours sur `localhost`, ce qui laisse le micro utilisable.
+
+- **VS Code (Remote-SSH)** : dans l'onglet **Ports** du panneau inférieur, choisissez
+  **Forward a Port** et saisissez `8080`. Ouvrez ensuite l'adresse locale indiquée. Si le port 8080
+  est déjà pris sur le poste, VS Code en choisit un autre, ce qui fonctionne aussi. VS Code ne relaie
+  pas toujours le port de lui-même, en particulier quand les conteneurs ont redémarré seuls au
+  démarrage de la machine.
+- **Terminal** (Linux, macOS, Windows PowerShell) :
+
+  ```bash
+  ssh -L 8080:127.0.0.1:8080 utilisateur@serveur
+  ```
+
+  Ouvrez ensuite `http://localhost:8080` sur le poste, tant que la session SSH reste ouverte.
+
+L'adresse IP ou le nom réseau du serveur (`http://serveur:8080`) ne fonctionne pas, et c'est voulu :
+rien n'écoute sur cette interface. Même en ouvrant l'écoute avec `ASR_BIND_ADDRESS`, Nginx répondrait
+421 tant que ce nom n'est pas dans `ASR_ALLOWED_HOSTS`. Le micro, lui, resterait bloqué par le
+navigateur, qui exige HTTPS en dehors de `localhost`.
+
 ## 4. GPU et CUDA
 
 - **Deux images.** L'image `robust-asr-backend:cpu` contient PyTorch sans CUDA (1,7 Go).
@@ -373,6 +398,7 @@ mobile. Les captures d'écran sont écrites dans `tests/e2e/screenshots/`.
 | `Modèle v1 absent de ./models` | Le modèle n'a pas été exporté : voir [Préparer le modèle](#2-préparer-le-modèle). |
 | `NVIDIA Container Toolkit absent`, ou démarrage sur CPU malgré un GPU | Installez et configurez le toolkit, puis redémarrez Docker. Testez avec `docker run --rm --gpus all python:3.14.10-slim-trixie nvidia-smi -L`. |
 | Vue Système : « CUDA indisponible » ou « non pris en charge » en mode GPU | Pilote antérieur à 580, ou GPU antérieur à Turing. Vérifiez la version CUDA affichée par `nvidia-smi`. Le CPU prend le relais. |
+| La page ne se charge pas depuis un autre poste connecté en SSH | Le port n'est pas relayé : voir [Accès depuis une autre machine, par SSH](#accès-depuis-une-autre-machine-par-ssh). |
 | Le micro ne démarre pas | Ouvrez l'application sur `http://localhost:8080`, et non sur une adresse IP : le navigateur exige un contexte sécurisé. Autorisez ensuite le micro pour ce site. |
 | Erreur 421, ou `INVALID_HOST` | L'application est ouverte sous un autre nom d'hôte : ajoutez-le à `ASR_ALLOWED_HOSTS`. |
 | `Le port 8080 est déjà utilisé` | Choisissez un autre port avec `ASR_PORT` dans `.env`. |
